@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kitchen Display · Harbour & Bean</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:       #0d0d0d;
+      --bg2:      #161616;
+      --bg3:      #1f1f1f;
+      --border:   rgba(255,255,255,0.08);
+      --text:     #f0f0f0;
+      --text2:    #888;
+      --text3:    #555;
+      --green:    #22c55e;
+      --amber:    #f59e0b;
+      --red:      #ef4444;
+      --blue:     #3b82f6;
+      --radius:   12px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    html, body {
+      height:100%; background:var(--bg);
+      color:var(--text); font-family:'Outfit', sans-serif;
+      overflow-x:hidden;
+    }
+
+    /* ── HEADER ── */
+    .header {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:16px 24px; border-bottom:1px solid var(--border);
+      background:var(--bg2); position:sticky; top:0; z-index:100;
+    }
+    .header-left { display:flex; align-items:center; gap:14px; }
+    .logo { font-family:'JetBrains Mono', monospace; font-size:16px; font-weight:700; color:var(--text); }
+    .logo span { color:var(--amber); }
+    .ws-badge {
+      display:flex; align-items:center; gap:6px;
+      font-size:12px; color:var(--text2);
+      background:var(--bg3); border:1px solid var(--border);
+      padding:4px 10px; border-radius:20px;
+    }
+    .ws-dot {
+      width:7px; height:7px; border-radius:50%;
+      background:var(--text3); transition:background 0.3s;
+    }
+    .ws-dot.connected { background:var(--green); box-shadow:0 0 6px var(--green); }
+    .ws-dot.connecting { background:var(--amber); animation:pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    .header-right { display:flex; align-items:center; gap:12px; }
+    .clock {
+      font-family:'JetBrains Mono', monospace;
+      font-size:18px; font-weight:600; color:var(--amber);
+    }
+    .order-count {
+      font-size:13px; color:var(--text2);
+      background:var(--bg3); border:1px solid var(--border);
+      padding:4px 12px; border-radius:20px;
+    }
+    .order-count span { color:var(--text); font-weight:600; }
+
+    /* ── TABS ── */
+    .tabs {
+      display:flex; gap:4px; padding:14px 24px 0;
+      border-bottom:1px solid var(--border);
+      background:var(--bg2);
+    }
+    .tab {
+      padding:9px 20px; border-radius:8px 8px 0 0;
+      font-size:13px; font-weight:500; cursor:pointer;
+      border:1px solid transparent; border-bottom:none;
+      color:var(--text2); transition:all 0.2s; background:transparent;
+    }
+    .tab.active {
+      background:var(--bg); color:var(--text);
+      border-color:var(--border); border-bottom:1px solid var(--bg);
+      margin-bottom:-1px;
+    }
+    .tab-badge {
+      display:inline-flex; align-items:center; justify-content:center;
+      background:var(--amber); color:#000;
+      font-size:10px; font-weight:700;
+      width:18px; height:18px; border-radius:50%; margin-left:6px;
+    }
+
+    /* ── GRID ── */
+    .board {
+      padding:20px 24px;
+      display:grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap:16px;
+      min-height:calc(100vh - 130px);
+    }
+    .empty-state {
+      grid-column:1/-1;
+      display:flex; flex-direction:column; align-items:center;
+      justify-content:center; padding:80px 20px; color:var(--text3);
+    }
+    .empty-icon { font-size:56px; margin-bottom:16px; opacity:0.4; }
+    .empty-text { font-size:16px; }
+
+    /* ── ORDER CARD ── */
+    .order-card {
+      background:var(--bg2); border:1px solid var(--border);
+      border-radius:var(--radius); overflow:hidden;
+      animation:slideIn 0.3s ease;
+      transition:opacity 0.4s, transform 0.4s;
+    }
+    .order-card.new { border-color:var(--amber); }
+    .order-card.done { opacity:0.4; transform:scale(0.97); }
+    @keyframes slideIn {
+      from { opacity:0; transform:translateY(-12px) scale(0.97); }
+      to   { opacity:1; transform:translateY(0) scale(1); }
+    }
+
+    .card-header {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:14px 16px 12px;
+      border-bottom:1px solid var(--border);
+    }
+    .card-header-left { display:flex; align-items:center; gap:10px; }
+    .order-num {
+      font-family:'JetBrains Mono', monospace;
+      font-size:18px; font-weight:700; color:var(--amber);
+    }
+    .table-num {
+      background:var(--bg3); border:1px solid var(--border);
+      color:var(--text2); font-size:12px; font-weight:500;
+      padding:3px 10px; border-radius:6px;
+    }
+    .card-time { font-size:12px; color:var(--text3); }
+
+    .card-items { padding:12px 16px; }
+    .card-item {
+      display:flex; align-items:flex-start; gap:10px;
+      padding:9px 0; border-bottom:1px solid var(--border);
+    }
+    .card-item:last-child { border-bottom:none; padding-bottom:0; }
+    .item-emoji { font-size:20px; width:26px; text-align:center; flex-shrink:0; margin-top:1px; }
+    .item-body { flex:1; }
+    .item-name { font-size:14px; font-weight:600; color:var(--text); line-height:1.3; }
+    .item-specs { font-size:12px; color:var(--text2); margin-top:3px; }
+    .item-note {
+      font-size:11px; color:var(--amber); margin-top:3px;
+      font-style:italic;
+    }
+    .item-qty {
+      font-family:'JetBrains Mono', monospace;
+      font-size:13px; font-weight:700; color:var(--text3);
+      flex-shrink:0; padding-top:2px;
+    }
+
+    .card-note {
+      margin:0 16px 12px;
+      background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.2);
+      border-radius:8px; padding:8px 12px;
+      font-size:12px; color:var(--amber);
+    }
+
+    .card-footer {
+      padding:12px 16px;
+      border-top:1px solid var(--border);
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    .elapsed {
+      font-size:12px; color:var(--text3);
+      font-family:'JetBrains Mono', monospace;
+    }
+    .elapsed.warn  { color:var(--amber); }
+    .elapsed.late  { color:var(--red); }
+
+    .done-btn {
+      padding:8px 18px; border-radius:8px;
+      background:var(--green); border:none; cursor:pointer;
+      font-family:'Outfit', sans-serif; font-size:13px; font-weight:600;
+      color:#000; transition:opacity 0.15s;
+    }
+    .done-btn:active { opacity:0.8; }
+    .done-btn.undone {
+      background:transparent; border:1px solid var(--border);
+      color:var(--text2);
+    }
+
+    /* ── SOUND TOGGLE ── */
+    .sound-btn {
+      background:var(--bg3); border:1px solid var(--border);
+      color:var(--text2); font-size:16px;
+      width:34px; height:34px; border-radius:8px;
+      cursor:pointer; display:flex; align-items:center; justify-content:center;
+      transition:all 0.15s;
+    }
+    .sound-btn:hover { border-color:rgba(255,255,255,0.2); }
+
+    /* ── NEW ORDER FLASH ── */
+    .flash {
+      position:fixed; inset:0; background:rgba(245,158,11,0.12);
+      pointer-events:none; opacity:0; z-index:999;
+      animation:none;
+    }
+    .flash.active { animation:flashAnim 0.6s ease; }
+    @keyframes flashAnim {
+      0%  { opacity:1; }
+      100%{ opacity:0; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="flash" id="flash"></div>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-left">
+    <div class="logo">Harbour <span>&</span> Bean</div>
+    <div class="ws-badge">
+      <div class="ws-dot connecting" id="ws-dot"></div>
+      <span id="ws-label">Connecting…</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="sound-btn" id="sound-btn" title="Toggle sound">🔔</button>
+    <div class="order-count">Active: <span id="active-count">0</span></div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('active')" id="tab-active">
+    Active <span class="tab-badge" id="badge-active">0</span>
+  </button>
+  <button class="tab" onclick="switchTab('done')" id="tab-done">
+    Completed <span class="tab-badge" id="badge-done" style="background:#444;color:#aaa">0</span>
+  </button>
+</div>
+
+<!-- BOARD -->
+<div class="board" id="board"></div>
+
+<script>
+const WS_URL  = 'ws://localhost:3000/kitchen';
+const API_URL = 'http://localhost:3000';
+
+let orders      = [];   // { ...orderData, status: 'active'|'done', receivedAt: Date }
+let currentTab  = 'active';
+let soundOn     = true;
+let ws          = null;
+let reconnectTimer = null;
+
+// ── CLOCK ──
+function updateClock() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('en-AU', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── SOUND ──
+function beep() {
+  if (!soundOn) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 150, 300].forEach(delay => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.frequency.value = 880;
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0.3, ctx.currentTime + delay/1000);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay/1000 + 0.2);
+      osc.start(ctx.currentTime + delay/1000);
+      osc.stop(ctx.currentTime + delay/1000 + 0.2);
+    });
+  } catch(e) {}
+}
+
+document.getElementById('sound-btn').onclick = () => {
+  soundOn = !soundOn;
+  document.getElementById('sound-btn').textContent = soundOn ? '🔔' : '🔕';
+};
+
+// ── WEBSOCKET ──
+function connect() {
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    setWsStatus('connected', 'Kitchen connected');
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  };
+
+  ws.onmessage = (event) => {
+    try {
+      const msg = JSON.parse(event.data);
+      if (msg.type === 'new_order') {
+        addOrder(msg.order);
+      }
+    } catch(e) {}
+  };
+
+  ws.onclose = () => {
+    setWsStatus('connecting', 'Reconnecting…');
+    reconnectTimer = setTimeout(connect, 3000);
+  };
+
+  ws.onerror = () => ws.close();
+}
+
+function setWsStatus(state, label) {
+  const dot = document.getElementById('ws-dot');
+  dot.className = 'ws-dot ' + state;
+  document.getElementById('ws-label').textContent = label;
+}
+
+// ── ADD ORDER ──
+function addOrder(order) {
+  orders.unshift({ ...order, status: 'active', receivedAt: new Date() });
+  beep();
+  flashScreen();
+  renderBoard();
+  updateCounts();
+}
+
+function flashScreen() {
+  const el = document.getElementById('flash');
+  el.classList.remove('active');
+  void el.offsetWidth; // reflow
+  el.classList.add('active');
+}
+
+// ── MARK DONE ──
+function markDone(orderId) {
+  const order = orders.find(o => o.orderId === orderId);
+  if (!order) return;
+  order.status = order.status === 'done' ? 'active' : 'done';
+  renderBoard();
+  updateCounts();
+
+  // 通知后端更新状态
+  fetch(`${API_URL}/orders/${orderId}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: order.status === 'done' ? 'completed' : 'preparing' }),
+  }).catch(() => {});
+}
+
+// ── TABS ──
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  renderBoard();
+}
+
+// ── ELAPSED TIME ──
+function elapsed(receivedAt) {
+  const secs = Math.floor((Date.now() - new Date(receivedAt)) / 1000);
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return { text: `${m}:${String(s).padStart(2,'0')}`, mins: m };
+}
+
+// ── RENDER ──
+function renderBoard() {
+  const board = document.getElementById('board');
+  const filtered = orders.filter(o =>
+    currentTab === 'active' ? o.status === 'active' : o.status === 'done'
+  );
+
+  if (!filtered.length) {
+    board.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">${currentTab === 'active' ? '☕' : '✅'}</div>
+        <div class="empty-text">${currentTab === 'active' ? 'No active orders' : 'No completed orders'}</div>
+      </div>`;
+    return;
+  }
+
+  board.innerHTML = filtered.map(order => {
+    const { text: elText, mins } = elapsed(order.receivedAt);
+    const elClass = mins >= 10 ? 'late' : mins >= 5 ? 'warn' : '';
+    const isNew = mins < 1;
+
+    return `
+      <div class="order-card${isNew ? ' new' : ''}${order.status === 'done' ? ' done' : ''}" id="card-${order.orderId}">
+        <div class="card-header">
+          <div class="card-header-left">
+            <div class="order-num">${order.orderNumber}</div>
+            <div class="table-num">Table ${order.tableCode}</div>
+          </div>
+          <div class="card-time">${new Date(order.createdAt).toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'})}</div>
+        </div>
+
+        <div class="card-items">
+          ${order.items.map(item => `
+            <div class="card-item">
+              <div class="item-emoji">${item.emoji}</div>
+              <div class="item-body">
+                <div class="item-name">${item.name}</div>
+                ${item.specs ? `<div class="item-specs">${item.specs}</div>` : ''}
+                ${item.note  ? `<div class="item-note">📝 ${item.note}</div>` : ''}
+              </div>
+              <div class="item-qty">×${item.quantity}</div>
+            </div>`).join('')}
+        </div>
+
+        ${order.tableNote ? `<div class="card-note">🗒 ${order.tableNote}</div>` : ''}
+
+        <div class="card-footer">
+          <div class="elapsed ${elClass}" data-id="${order.orderId}">⏱ ${elText}</div>
+          <button class="done-btn ${order.status === 'done' ? 'undone' : ''}"
+            onclick="markDone(${order.orderId})">
+            ${order.status === 'done' ? 'Undo' : '✓ Done'}
+          </button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function updateCounts() {
+  const active = orders.filter(o => o.status === 'active').length;
+  const done   = orders.filter(o => o.status === 'done').length;
+  document.getElementById('active-count').textContent = active;
+  document.getElementById('badge-active').textContent = active;
+  document.getElementById('badge-done').textContent   = done;
+}
+
+// ── TICK — update elapsed times every 10s ──
+setInterval(() => {
+  if (currentTab === 'active') renderBoard();
+}, 10000);
+
+// ── START ──
+connect();
+renderBoard();
+updateCounts();
+</script>
+</body>
+</html>
